@@ -79,4 +79,9 @@ type rec routeKind<_> =
     }): routeKind<('pathParams, 'queryParams)>
   | PathParams({routePattern: string}): routeKind<'pathParams>
 
+module Path: {
+  type t = {pathname: string, search: string, hash: string}
+  let fromString: string => t
+}
+
 let parseRoute: routeKind<'params> => (string, ~exact: bool=?) => option<'params>

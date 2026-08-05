@@ -155,6 +155,49 @@ describe("parsing", () => {
     expect(pathParams.pageSlug)->Expect.toBe("/incorrect value, for url")
   })
 
+  test("parseRoute ignores the query string when decoding path params for a path-only route", _t => {
+    let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme?ignored=value")
+    expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
+  })
+  test("parseRoute ignores the URL fragment when decoding path params for a path-only route", _t => {
+    let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme#section")
+    expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
+  })
+  test("parseRoute matches a query-param route when the URL has only a fragment", _t => {
+    let result = Routes.Root.Todos.Route.parseRoute("/todos#section")
+    expect(result)->Expect.toStrictEqual(
+      Some({
+        statuses: None,
+        statusWithDefault: NotCompleted,
+        byValue: None,
+      }),
+    )
+  })
+  test("parseRoute strips the fragment from the query string before decoding query params", _t => {
+    let result = Routes.Root.Todos.Route.parseRoute("/todos?statuses=completed#section")
+    expect(result)->Expect.toStrictEqual(
+      Some({
+        statuses: Some([TodoStatus.Completed]),
+        statusWithDefault: NotCompleted,
+        byValue: None,
+      }),
+    )
+  })
+  test("parseRoute strips the fragment when decoding path and query params", _t => {
+    let result = Routes.Root.Todos.Single.Route.parseRoute("/todos/123?showMore=true#section")
+    expect(result)->Expect.toStrictEqual(
+      Some((
+        {todoId: "123"},
+        {
+          statuses: None,
+          statusWithDefault: NotCompleted,
+          byValue: None,
+          showMore: Some(true),
+        },
+      )),
+    )
+  })
+
   test("query params can decode standard multiple query params", _t => {
     let queryParams =
       Routes.Root.Todos.Route.parseRoute(
@@ -179,6 +222,20 @@ describe("parsing", () => {
     expect(queryParams.byValue->Option.getUnsafe)->Expect.toBe("beware, a comma!")
   })
 
+  test(
+    "parseRoute returns default query params for a matching URL without a query string",
+    _t => {
+      let result = Routes.Root.Todos.Route.parseRoute("/todos")
+      expect(result)->Expect.toStrictEqual(
+        Some({
+          statuses: None,
+          statusWithDefault: NotCompleted,
+          byValue: None,
+        }),
+      )
+    },
+  )
+
   test("parseRoute correctly decode path and query params", _t => {
     let (pathParams, queryParams) =
       Routes.Root.Todos.Single.Route.parseRoute("/todos/123?showMore=false")->Option.getOrThrow
@@ -190,6 +247,23 @@ describe("parsing", () => {
       showMore: Some(false),
     })
   })
+  test(
+    "parseRoute returns path and default query params for a matching URL without a query string",
+    _t => {
+      let result = Routes.Root.Todos.Single.Route.parseRoute("/todos/123")
+      expect(result)->Expect.toStrictEqual(
+        Some((
+          {todoId: "123"},
+          {
+            statuses: None,
+            statusWithDefault: NotCompleted,
+            byValue: None,
+            showMore: None,
+          },
+        )),
+      )
+    },
+  )
   test("parseRoute correctly decode path and query params with wrong query params", _t => {
     let (pathParams, queryParams) =
       Routes.Root.Todos.Single.Route.parseRoute(
@@ -205,6 +279,10 @@ describe("parsing", () => {
   })
   test("parseRoute returns None when not the right route", _t => {
     let res = Routes.Root.Todos.Single.Route.parseRoute("/other/123?byValue=hmm&else=false")
+    expect(res)->Expect.toBe(None)
+  })
+  test("parseRoute returns None for a non-matching path with malformed query params", _t => {
+    let res = Routes.Root.Todos.Single.Route.parseRoute("/not-todos?statuses=%,completed")
     expect(res)->Expect.toBe(None)
   })
 

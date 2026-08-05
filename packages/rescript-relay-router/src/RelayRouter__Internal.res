@@ -289,42 +289,51 @@ type rec routeKind<_> =
     }): routeKind<('pathParams, 'queryParams)>
   | PathParams({routePattern: string}): routeKind<'pathParams>
 
+module Path = {
+  type t = {pathname: string, search: string, hash: string}
+
+  @live
+  type partialPath = {pathname?: string, search?: string, hash?: string}
+
+  @module("history")
+  external parsePath: string => partialPath = "parsePath"
+
+  let fromString = (link): t => {
+    let parsed = link->parsePath
+    {
+      pathname: parsed.pathname->Option.getOr(""),
+      search: parsed.search->Option.getOr(""),
+      hash: parsed.hash->Option.getOr(""),
+    }
+  }
+}
+
 let parseRoute:
   type params. routeKind<params> => (string, ~exact: bool=?) => option<params> =
   routeKind =>
     switch routeKind {
     | PathAndQueryParams({routePattern, parseQueryParams}) =>
-      (route, ~exact=false) =>
-        switch route->String.split("?") {
-        | [pathName, search] =>
-          matchPathWithOptions({"path": routePattern, "end": exact}, pathName)->Option.map(({
-            params,
-          }) => {
-            let pathParams = Obj.magic(params)
-            let queryParams =
-              search
-              ->RelayRouter__Bindings.QueryParams.parse
-              ->parseQueryParams
-            (pathParams, queryParams)
-          })
-        | _ => None
-        }
-    | QueryParams({routePattern, parseQueryParams}) =>
-      (route, ~exact=false) =>
-        switch route->String.split("?") {
-        | [pathName, search] =>
-          matchPathWithOptions({"path": routePattern, "end": exact}, pathName)->Option.map(_ => {
-            search
-            ->RelayRouter__Bindings.QueryParams.parse
-            ->parseQueryParams
-          })
-        | _ => None
-        }
-    | PathParams({routePattern}) =>
-      (route, ~exact=false) =>
-        matchPathWithOptions({"path": routePattern, "end": exact}, route)->Option.map(({
+      (route, ~exact=false) => {
+        let {Path.pathname: pathname, search} = route->Path.fromString
+        matchPathWithOptions({"path": routePattern, "end": exact}, pathname)->Option.map(({
           params,
         }) => {
-          Obj.magic(params)
+          let pathParams = Obj.magic(params)
+          let queryParams = search->RelayRouter__Bindings.QueryParams.parse->parseQueryParams
+          (pathParams, queryParams)
         })
+      }
+    | QueryParams({routePattern, parseQueryParams}) =>
+      (route, ~exact=false) => {
+        let {Path.pathname: pathname, search} = route->Path.fromString
+        matchPathWithOptions({"path": routePattern, "end": exact}, pathname)->Option.map(_ =>
+          search->RelayRouter__Bindings.QueryParams.parse->parseQueryParams
+        )
+      }
+    | PathParams({routePattern}) =>
+      (route, ~exact=false) =>
+        matchPathWithOptions(
+          {"path": routePattern, "end": exact},
+          (route->Path.fromString).pathname,
+        )->Option.map(({params}) => Obj.magic(params))
     }
