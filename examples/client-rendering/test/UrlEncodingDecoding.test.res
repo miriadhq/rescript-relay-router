@@ -155,14 +155,20 @@ describe("parsing", () => {
     expect(pathParams.pageSlug)->Expect.toBe("/incorrect value, for url")
   })
 
-  test("parseRoute ignores the query string when decoding path params for a path-only route", _t => {
-    let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme?ignored=value")
-    expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
-  })
-  test("parseRoute ignores the URL fragment when decoding path params for a path-only route", _t => {
-    let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme#section")
-    expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
-  })
+  test(
+    "parseRoute ignores the query string when decoding path params for a path-only route",
+    _t => {
+      let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme?ignored=value")
+      expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
+    },
+  )
+  test(
+    "parseRoute ignores the URL fragment when decoding path params for a path-only route",
+    _t => {
+      let result = Routes.Root.PathParamsOnly.Route.parseRoute("/other/acme#section")
+      expect(result)->Expect.toStrictEqual(Some({pageSlug: "acme"}))
+    },
+  )
   test("parseRoute matches a query-param route when the URL has only a fragment", _t => {
     let result = Routes.Root.Todos.Route.parseRoute("/todos#section")
     expect(result)->Expect.toStrictEqual(
@@ -222,19 +228,16 @@ describe("parsing", () => {
     expect(queryParams.byValue->Option.getUnsafe)->Expect.toBe("beware, a comma!")
   })
 
-  test(
-    "parseRoute returns default query params for a matching URL without a query string",
-    _t => {
-      let result = Routes.Root.Todos.Route.parseRoute("/todos")
-      expect(result)->Expect.toStrictEqual(
-        Some({
-          statuses: None,
-          statusWithDefault: NotCompleted,
-          byValue: None,
-        }),
-      )
-    },
-  )
+  test("parseRoute returns default query params for a matching URL without a query string", _t => {
+    let result = Routes.Root.Todos.Route.parseRoute("/todos")
+    expect(result)->Expect.toStrictEqual(
+      Some({
+        statuses: None,
+        statusWithDefault: NotCompleted,
+        byValue: None,
+      }),
+    )
+  })
 
   test("parseRoute correctly decode path and query params", _t => {
     let (pathParams, queryParams) =
