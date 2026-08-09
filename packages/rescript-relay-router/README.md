@@ -593,6 +593,41 @@ switch Routes.Organization.Members.Route.usePathParams() {
 }
 ```
 
+### Splat (catch-all) routes
+
+A route path can end with a `*` to match _the rest of the URL_, including any number of segments.
+
+```json
+[
+  {
+    "name": "Docs",
+    "path": "docs/*"
+  }
+]
+```
+
+The captured remainder is exposed as a `rest` path param of type `string`. Visiting `/docs/guides/installation` gives you `rest = "guides/installation"`, and visiting `/docs` gives you `rest = ""`.
+
+`makeLink` takes the rest value as an optional argument and takes care of URL encoding each segment for you:
+
+```rescript
+Routes.Docs.Route.makeLink(~rest="guides/getting started")
+// "/docs/guides/getting%20started"
+
+Routes.Docs.Route.makeLink()
+// "/docs"
+```
+
+If you need to encode a rest value for a URL outside of `makeLink`, the same encoder is available as `RelayRouter.Splat.encode`.
+
+A bare `"path": "*"` catch-all route (like the scaffolded 404 route) works the same way — its `rest` param tells you which URL was attempted.
+
+A few rules apply, and the CLI will tell you when you break them:
+
+- The `*` must be the final segment of the path, and a segment of its own (`docs/*/details` and `docs/foo*` are errors).
+- A route with a splat cannot have children, since the splat already matches the rest of the URL.
+- `rest` is a reserved path param name on routes with a splat.
+
 ## Advanced
 
 Here's a few more advanced things you can utilize the router for.

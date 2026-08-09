@@ -651,6 +651,74 @@ let makeRootRoute = (~prepareDisposeTimeout=5 * 60 * 1000): RelayRouter.Types.ro
         }
       },
       {
+        let routeName = "Root__Docs"
+        let loadRouteRenderer = () => (() => import(Root__Docs_route_renderer.renderer))->Obj.magic->doLoadRouteRenderer(~routeName, ~loadedRouteRenderers)
+        let makePrepareProps = (.
+        ~environment: RescriptRelay.Environment.t,
+        ~pathParams: dict<string>,
+        ~queryParams: RelayRouter.Bindings.QueryParams.t,
+        ~location: RelayRouter.History.location,
+      ): prepareProps => {
+        ignore(queryParams)
+        let prepareProps: Route__Root__Docs_route.Internal.prepareProps = {
+          environment: environment,
+          location: location,
+          rest: pathParams->Dict.getUnsafe("*"),
+        }
+        prepareProps->unsafe_toPrepareProps
+      }
+
+        {
+          path: "docs/*",
+          name: routeName,
+          slots: [],
+          outlet: None,
+          effectiveOutlet: None,
+          loadRouteRenderer,
+          preloadCode: (
+            ~environment: RescriptRelay.Environment.t,
+            ~pathParams: dict<string>,
+            ~queryParams: RelayRouter.Bindings.QueryParams.t,
+            ~location: RelayRouter.History.location,
+          ) => preloadCode(
+            ~loadedRouteRenderers,
+            ~routeName,
+            ~loadRouteRenderer,
+            ~environment,
+            ~location,
+            ~makePrepareProps,
+            ~pathParams,
+            ~queryParams,
+          ),
+          prepare: (
+            ~environment: RescriptRelay.Environment.t,
+            ~pathParams: dict<string>,
+            ~queryParams: RelayRouter.Bindings.QueryParams.t,
+            ~location: RelayRouter.History.location,
+            ~intent: RelayRouter.Types.prepareIntent,
+          ) => prepareRoute(
+            ~environment,
+            ~pathParams,
+            ~queryParams,
+            ~location,
+            ~getPrepared,
+            ~loadRouteRenderer,
+            ~makePrepareProps,
+            ~makeRouteKey=(
+        ~pathParams: dict<string>,
+        ~queryParams: RelayRouter.Bindings.QueryParams.t
+      ): string => {
+        ignore(queryParams)
+        RelayRouter.Internal.RouteKey.make("Root__Docs")
+        ->RelayRouter.Internal.RouteKey.addPathParam(~name="*", ~value=pathParams->Dict.get("*")->Option.getOr(""))
+      },
+            ~routeName,
+            ~intent
+          ),
+          children: [],
+        }
+      },
+      {
         let routeName = "Root__Home"
         let loadRouteRenderer = () => (() => import(Root__Home_route_renderer.renderer))->Obj.magic->doLoadRouteRenderer(~routeName, ~loadedRouteRenderers)
         let makePrepareProps = (.

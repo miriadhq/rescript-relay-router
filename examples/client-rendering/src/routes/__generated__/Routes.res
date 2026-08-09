@@ -37,6 +37,10 @@ module Root = {
   module PathParamsOnly = {
     module Route = Route__Root__PathParamsOnly_route
   }
+  /** [See route renderer](./Root__Docs_route_renderer.res)*/
+  module Docs = {
+    module Route = Route__Root__Docs_route
+  }
   /** [See route renderer](./Root__Home_route_renderer.res)*/
   module Home = {
     module Route = Route__Root__Home_route
