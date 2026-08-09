@@ -551,3 +551,134 @@ describe("Dump routes", () => {
     )->Expect.toBe(`[{"url":"/organization/:slug","queryParams":{"displayMode":":displayMode","expandDetails":":expandDetails"},"name":"Organization","routeRendererPath":"src/routes/Organization_route_renderer.res","routeFilePath":"src/routes/routes.json"},{"url":"/organization/:slug/members","queryParams":{"after":":after","displayMode":":displayMode","expandDetails":":expandDetails","first":":first"},"name":"Organization__Members","routeRendererPath":"src/routes/Organization__Members_route_renderer.res","routeFilePath":"src/routes/routes.json"}]`)
   })
 })
+
+describe("Splat route codegen", () => {
+  test("generated pathParams aliases rest to the splat key", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*"
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
+        )->Expect.String.toContain(`@as("*") rest: string`)
+      },
+    )
+  })
+
+  test("generated makeLink takes an optional rest and encodes it under the splat key", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*"
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
+        )->Expect.String.toContain(`let makeLink = (~rest: string="") => {
+  let pathParamsDict = dict{}
+  switch rest->RelayRouter.Splat.encode {
+  | "" => ()
+  | rest => pathParamsDict->Dict.set("*", rest)
+  }
+  RelayRouter.Bindings.generatePath(routePattern, pathParamsDict)
+}`)
+      },
+    )
+  })
+
+  test("generated prepareProps decodes rest from the splat key", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*"
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
+        )->Expect.String.toContain(`rest: pathParams->Dict.getUnsafe("*")`)
+      },
+    )
+  })
+
+  test("generated makeLinkFromQueryParams forwards the optional rest", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*?section=string"
+        }
+      ]`,
+      (~generatedPath) => {
+        let content = readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res")
+        content->expect->Expect.String.toContain(
+          `let makeLinkFromQueryParams = (~rest: string="", queryParams: queryParams) => {`,
+        )
+        content->expect->Expect.String.toContain(`makeLink(~rest, ~section=?queryParams.section, )`)
+      },
+    )
+  })
+
+  test("a query param named rest is collision-protected against the splat", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*?rest=int"
+        }
+      ]`,
+      (~generatedPath) => {
+        let content = readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res")
+        content->expect->Expect.String.toContain(`~rest: string=""`)
+        content->expect->Expect.String.toContain(`~queryParam_rest: option<int>=?`)
+      },
+    )
+  })
+
+  test("generated childPathParams aliases a child splat to the splat key", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs",
+          "children": [
+            {
+              "name": "Guides",
+              "path": "guides/*"
+            }
+          ]
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
+        )->Expect.String.toContain(`@as("*") rest: option<string>`)
+      },
+    )
+  })
+
+  test("generated route key reads the splat key", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/*"
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="RouteDeclarations.res"),
+        )->Expect.String.toContain(
+          `->RelayRouter.Internal.RouteKey.addPathParam(~name="*", ~value=pathParams->Dict.get("*")->Option.getOr(""))`,
+        )
+      },
+    )
+  })
+})

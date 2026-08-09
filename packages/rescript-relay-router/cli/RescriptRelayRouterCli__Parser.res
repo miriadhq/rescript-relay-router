@@ -245,6 +245,50 @@ module Path = {
       }
     }
 
+    let handleSplat = (charIdx, charLoc) => {
+      let starIsLastCharOfPath = charIdx == pathWithoutQueryParams->String.length - 1
+      let starIsOwnSegment =
+        charIdx == 0 || pathWithoutQueryParams->String.get(charIdx - 1) == Some("/")
+
+      if !starIsLastCharOfPath {
+        ctx.addDecodeError(
+          ~loc=charLoc,
+          ~message=`A splat (*) must be the final segment of the path.`,
+        )
+      } else if !starIsOwnSegment {
+        ctx.addDecodeError(~loc=charLoc, ~message=`A splat (*) must be its own path segment.`)
+      } else {
+        let restNameIsTaken = {
+          let paramIsNamedRest = param =>
+            switch param {
+            | PathParam({text}) | PathParamWithMatchBranches({text}) | SplatParam({text}) =>
+              text.text == "rest"
+            }
+
+          foundPathParams->Array.some(paramIsNamedRest) ||
+            parentContext.seenPathParams->List.some(({seenAtPosition}) =>
+              paramIsNamedRest(seenAtPosition)
+            )
+        }
+
+        if restNameIsTaken {
+          ctx.addDecodeError(
+            ~loc=charLoc,
+            ~message=`Path parameter "rest" is reserved on routes with a splat (*).`,
+          )
+        } else {
+          foundPathParams->Array.push(
+            SplatParam({
+              text: {
+                loc: charLoc,
+                text: "*",
+              },
+            }),
+          )
+        }
+      }
+    }
+
     for charIdx in 0 to pathWithoutQueryParams->String.length - 1 {
       let charLoc = {
         start: {
@@ -272,28 +316,7 @@ module Path = {
             currentParamCustomType: "",
             matchBranches: [],
           })
-      | (None, "*") =>
-        let starIsLastCharOfPath = charIdx == pathWithoutQueryParams->String.length - 1
-        let starIsOwnSegment =
-          charIdx == 0 || pathWithoutQueryParams->String.get(charIdx - 1) == Some("/")
-
-        if !starIsLastCharOfPath {
-          ctx.addDecodeError(
-            ~loc=charLoc,
-            ~message=`A splat (*) must be the final segment of the path.`,
-          )
-        } else if !starIsOwnSegment {
-          ctx.addDecodeError(~loc=charLoc, ~message=`A splat (*) must be its own path segment.`)
-        } else {
-          foundPathParams->Array.push(
-            SplatParam({
-              text: {
-                loc: charLoc,
-                text: "*",
-              },
-            }),
-          )
-        }
+      | (None, "*") => handleSplat(charIdx, charLoc)
       | (Some(currentCtx), "/") =>
         if currentCtx.paramName->String.length == 0 {
           ctx.addDecodeError(

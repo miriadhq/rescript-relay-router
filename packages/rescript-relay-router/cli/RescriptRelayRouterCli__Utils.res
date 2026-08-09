@@ -142,19 +142,47 @@ let fromRendererFileName = rendererName => rendererName->String.replace("_route_
 
 let toRendererFileName = rendererName => rendererName ++ "_route_renderer.res"
 
-let printablePathParamToTypeStr = p =>
+let printablePathParamToTypeAndDefaultStr = p =>
   switch p {
-  | PrintableRegularPathParam({?pathToCustomModuleWithTypeT}) =>
-    pathToCustomModuleWithTypeT->Option.getOr("string")
-  | PrintablePathParamWithMatchBranches({matchArms}) =>
-    `[${matchArms->Array.map(b => `#"${b}"`)->Array.join(" | ")}]`
+  | PrintableRegularPathParam({?pathToCustomModuleWithTypeT}) => (
+      pathToCustomModuleWithTypeT->Option.getOr("string"),
+      None,
+    )
+  | PrintablePathParamWithMatchBranches({matchArms}) => (
+      `[${matchArms->Array.map(b => `#"${b}"`)->Array.join(" | ")}]`,
+      None,
+    )
+  | PrintableSplatParam => ("string", Some(`""`))
   }
+
+let printablePathParamToTypeStr = p => printablePathParamToTypeAndDefaultStr(p)->Pair.first
 
 let printablePathParamToParamName = p =>
   switch p {
   | PrintableRegularPathParam({text}) => text
   | PrintablePathParamWithMatchBranches({text}) => text
+  | PrintableSplatParam => "rest"
   }
+
+let printablePathParamToParamAlias = p =>
+  switch p {
+  | PrintableSplatParam => Some(`@as("*")`) // the "*" literal is required by the underlying react-router lib
+  | PrintableRegularPathParam(_) | PrintablePathParamWithMatchBranches(_) => None
+  }
+
+let printablePathParamToRuntimeKey = p =>
+  switch p {
+  | PrintableSplatParam => "*"
+  | p => printablePathParamToParamName(p)
+  }
+
+let printablePathParamIsSplat = p =>
+  switch p {
+  | PrintableSplatParam => true
+  | PrintableRegularPathParam(_) | PrintablePathParamWithMatchBranches(_) => false
+  }
+
+let routeHasSplat = (route: printableRoute) => route.params->Array.some(printablePathParamIsSplat)
 
 let rec rawRouteToMatchable = (route: printableRoute): routeForCliMatching => {
   path: route.path->RoutePath.getPathSegment,
@@ -197,7 +225,7 @@ and parsedToPrintable = (routeEntry: routeEntry): printableRoute => {
       PrintableRegularPathParam({text: text.text, ?pathToCustomModuleWithTypeT})
     | PathParamWithMatchBranches({text, matchArms}) =>
       PrintablePathParamWithMatchBranches({text: text.text, matchArms})
-    | SplatParam(_) => %todo("printable splat param (codegen phase)")
+    | SplatParam(_) => PrintableSplatParam
     }
   ),
   children: routeEntry.children->Option.getOr([])->routeChildrenToPrintable,

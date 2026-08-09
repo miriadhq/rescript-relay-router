@@ -43,10 +43,18 @@ module SafeParam = {
 }
 
 let getRouteMakerAndAssets = (route: printableRoute) => {
+  let pathParamToFunctionArg = param => {
+    let (typeStr, default) = Utils.printablePathParamToTypeAndDefaultStr(param)
+    switch default {
+    | Some(default) => `${typeStr}=${default}`
+    | None => typeStr
+    }
+  }
+
   let labeledArguments =
     route.params->Array.map(param => (
       Utils.printablePathParamToParamName(param),
-      Utils.printablePathParamToTypeStr(param),
+      pathParamToFunctionArg(param),
     ))
   let queryParamSerializers = []
 
@@ -89,7 +97,10 @@ let routePattern = "${route.path->RoutePath.toPattern}"
 
   ") => {\n"->addToStr
 
-  let pathParamNames = route.params->Array.map(Utils.printablePathParamToParamName)
+  let pathParamNames =
+    route.params
+    ->Array.filter(p => !Utils.printablePathParamIsSplat(p))
+    ->Array.map(Utils.printablePathParamToParamName)
   let pathParamsAsDict = `dict{${pathParamNames
     ->Array.map(paramName => `"${paramName}": (${paramName} :> string)->encodeURIComponent`)
     ->Array.join(",")}}`
@@ -112,7 +123,16 @@ let routePattern = "${route.path->RoutePath.toPattern}"
     })
   }
 
-  `  RelayRouter.Bindings.generatePath(routePattern, ${pathParamsAsDict})`->addToStr
+  if route->Utils.routeHasSplat {
+    `  let pathParamsDict = ${pathParamsAsDict}
+  switch rest->RelayRouter.Splat.encode {
+  | "" => ()
+  | rest => pathParamsDict->Dict.set("*", rest)
+  }
+  RelayRouter.Bindings.generatePath(routePattern, pathParamsDict)`->addToStr
+  } else {
+    `  RelayRouter.Bindings.generatePath(routePattern, ${pathParamsAsDict})`->addToStr
+  }
 
   if hasQueryParams {
     " ++ queryParams->QueryParams.toString"->addToStr
@@ -125,9 +145,7 @@ let routePattern = "${route.path->RoutePath.toPattern}"
 @live
 let makeLinkFromQueryParams = (`->addToStr
     route.params->Array.forEach(p => {
-      `~${Utils.printablePathParamToParamName(p)}: ${Utils.printablePathParamToTypeStr(
-          p,
-        )}, `->addToStr
+      `~${Utils.printablePathParamToParamName(p)}: ${pathParamToFunctionArg(p)}, `->addToStr
     })
 
     `queryParams: queryParams) => {
@@ -156,7 +174,7 @@ let useMakeLinkWithPreservedPath = (): ((queryParams => queryParams) => string) 
 
   route.params->Array.forEach(p => {
     switch p {
-    | PrintableRegularPathParam(_) => ()
+    | PrintableRegularPathParam(_) | PrintableSplatParam => ()
     | PrintablePathParamWithMatchBranches(_) as p =>
       `\n
 @live
@@ -293,7 +311,7 @@ let getRecordStructureToDecodePathParams = (p: printableRoute, ~paramName="param
         str.contents ++
         `    ${Utils.printablePathParamToParamName(
             p,
-          )}: ${paramName}->Dict.getUnsafe("${Utils.printablePathParamToParamName(p)}")${switch p {
+          )}: ${paramName}->Dict.getUnsafe("${Utils.printablePathParamToRuntimeKey(p)}")${switch p {
           | PrintableRegularPathParam({text, pathToCustomModuleWithTypeT}) =>
             `->((${text}RawAsString: string) => (${text}RawAsString :> ${pathToCustomModuleWithTypeT}))`
           | PrintablePathParamWithMatchBranches(_) => `->Obj.magic`
@@ -349,13 +367,7 @@ let getRouteParamRecordFields = (route: printableRoute) => {
 let rec findChildrenPathParams = (route: printableRoute, ~pathParams=Dict.make()) => {
   route.children->Array.forEach(child => {
     child.params->Array.forEach(param => {
-      pathParams->Dict.set(
-        switch param {
-        | PrintableRegularPathParam({text})
-        | PrintablePathParamWithMatchBranches({text}) => text
-        },
-        param,
-      )
+      pathParams->Dict.set(Utils.printablePathParamToParamName(param), param)
     })
     let _ = findChildrenPathParams(child, ~pathParams)
   })
@@ -444,7 +456,7 @@ let getMakePrepareProps = (route: printableRoute, ~returnMode) => {
 // initialized with. Used to identify a route, make sure it can be prepared,
 // cached, and cleaned up, etc.
 let getMakeRouteKeyFn = (route: printableRoute) => {
-  let pathParams = route.params->Array.map(Utils.printablePathParamToParamName)
+  let pathParams = route.params->Array.map(Utils.printablePathParamToRuntimeKey)
   let queryParams = route.queryParams->Dict.toArray
   let ignoreLines = [
     switch pathParams->Array.length {
@@ -494,9 +506,15 @@ let getPathParamsTypeDefinition = (route: printableRoute) => {
   | pathParams =>
     str := str.contents ++ "@live\ntype pathParams = {\n"
     pathParams->Array.forEach(p => {
+      let alias = switch Utils.printablePathParamToParamAlias(p) {
+      | Some(alias) => `${alias} `
+      | None => ""
+      }
       str :=
         str.contents ++
-        `  ${Utils.printablePathParamToParamName(p)}: ${Utils.printablePathParamToTypeStr(p)},\n`
+        `  ${alias}${Utils.printablePathParamToParamName(p)}: ${Utils.printablePathParamToTypeStr(
+            p,
+          )},\n`
     })
     str := str.contents ++ "}\n\n"
   }
@@ -555,7 +573,12 @@ let getPrepareTypeDefinitions = (route: printableRoute) => {
   | childPathParams =>
     str := str.contents ++ "  @live\n  type childPathParams = {\n"
     childPathParams->Array.forEach(((key, typ)) => {
-      str := str.contents ++ `    ${key}: option<${typ->Utils.printablePathParamToTypeStr}>,\n`
+      let alias = switch Utils.printablePathParamToParamAlias(typ) {
+      | Some(alias) => `${alias} `
+      | None => ""
+      }
+      str :=
+        str.contents ++ `    ${alias}${key}: option<${typ->Utils.printablePathParamToTypeStr}>,\n`
     })
     str := str.contents ++ "  }\n\n"
     recordFields->Array.push(KeyValue("childParams", "childPathParams"))

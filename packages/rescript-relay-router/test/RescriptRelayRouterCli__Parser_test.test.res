@@ -176,6 +176,46 @@ describe("Parsing", () => {
     })
   })
 
+  test("reports a path param named rest on a splat route", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/:rest/*"
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [`Path parameter "rest" is reserved on routes with a splat (*).`],
+      routes: [{name: "Docs", params: ["rest"], children: []}],
+    })
+  })
+
+  test("reports a splat below a parent that declares a rest param", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Org",
+          "path": "o/:rest",
+          "children": [
+            {
+              "name": "Files",
+              "path": "files/*"
+            }
+          ]
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [`Path parameter "rest" is reserved on routes with a splat (*).`],
+      routes: [
+        {
+          name: "Org",
+          params: ["rest"],
+          children: [{name: "Files", params: ["rest"], children: []}],
+        },
+      ],
+    })
+  })
+
   test("reports a splat glued to other characters in a segment", _t => {
     expect(
       parseRouteStructure(`[

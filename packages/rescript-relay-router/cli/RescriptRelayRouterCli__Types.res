@@ -53,6 +53,7 @@ type pathParam =
 type printablePathParam =
   | PrintableRegularPathParam({text: string, pathToCustomModuleWithTypeT?: string})
   | PrintablePathParamWithMatchBranches({text: string, matchArms: array<string>})
+  | PrintableSplatParam
 
 module RouteName: {
   type t
