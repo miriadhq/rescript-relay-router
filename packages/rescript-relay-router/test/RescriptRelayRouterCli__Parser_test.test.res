@@ -34,6 +34,46 @@ let makeMockParserCtx = (
   }
 }
 
+// Serializes a full parse outcome into a plain, comparable shape, so tests can
+// state their complete expected outcome (diagnostics + decoded routes) as one
+// literal. Splat params are tagged "splat:" to keep the variant visible.
+type rec simpleRoute = {
+  name: string,
+  params: array<string>,
+  children: array<simpleRoute>,
+}
+
+type simpleOutcome = {
+  errors: array<string>,
+  routes: array<simpleRoute>,
+}
+
+let rec simplifyChild = (child: routeChild): simpleRoute =>
+  switch child {
+  | Include({content}) => {
+      name: "<include>",
+      params: [],
+      children: content->Array.map(simplifyChild),
+    }
+  | RouteEntry({name, pathParams, children}) => {
+      name: name->RouteName.getRouteName,
+      params: pathParams->Array.map(p =>
+        switch p {
+        | SplatParam({text}) => "splat:" ++ text.text
+        | PathParam({text})
+        | PathParamWithMatchBranches({text}) =>
+          text.text
+        },
+      ),
+      children: children->Option.getOr([])->Array.map(simplifyChild),
+    }
+  }
+
+let simplify = ({errors, result}: routeStructure): simpleOutcome => {
+  errors: errors->Array.map(error => error.message),
+  routes: result->Array.map(simplifyChild),
+}
+
 describe("Parsing", () => {
   test("path params are inherited from parent routes", _t => {
     let mockContent = `[
@@ -71,6 +111,7 @@ describe("Parsing", () => {
         pathParamsParent->Array.map(
           p =>
             switch p {
+            | SplatParam({text}) => "splat:" ++ text.text
             | PathParam({text})
             | PathParamWithMatchBranches({text}) =>
               text.text
@@ -82,6 +123,7 @@ describe("Parsing", () => {
         pathParamsChild->Array.map(
           p =>
             switch p {
+            | SplatParam({text}) => "splat:" ++ text.text
             | PathParam({text})
             | PathParamWithMatchBranches({text}) =>
               text.text
@@ -90,6 +132,118 @@ describe("Parsing", () => {
       )->Expect.toEqual(["memberId", "slug"])
     | _ => ()
     }
+  })
+
+  test("a trailing * produces a splat path param", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/*"
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [],
+      routes: [{name: "Docs", params: ["splat:*"], children: []}],
+    })
+  })
+
+  test("reports a splat that is not the final path segment", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/*/details"
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [`A splat (*) must be the final segment of the path.`],
+      routes: [{name: "Docs", params: [], children: []}],
+    })
+  })
+
+  test("reports a double splat, keeping only the final one", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/*/*"
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [`A splat (*) must be the final segment of the path.`],
+      routes: [{name: "Docs", params: ["splat:*"], children: []}],
+    })
+  })
+
+  test("reports a splat glued to other characters in a segment", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/foo*"
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [`A splat (*) must be its own path segment.`],
+      routes: [{name: "Docs", params: [], children: []}],
+    })
+  })
+
+  test("reports children on a splat route", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/*",
+          "children": [
+            {
+              "name": "Details",
+              "path": "details"
+            }
+          ]
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [
+        `A route with a splat (*) in its path cannot have children, because the splat already matches the rest of the URL.`,
+      ],
+      routes: [
+        {
+          name: "Docs",
+          params: ["splat:*"],
+          children: [{name: "Details", params: ["splat:*"], children: []}],
+        },
+      ],
+    })
+  })
+
+  test("still decodes params of children below a splat route (error recovery)", _t => {
+    expect(
+      parseRouteStructure(`[
+        {
+          "name": "Docs",
+          "path": "docs/*",
+          "children": [
+            {
+              "name": "Details",
+              "path": "details/:detailId"
+            }
+          ]
+        }
+      ]`)->simplify,
+    )->Expect.toEqual({
+      errors: [
+        `A route with a splat (*) in its path cannot have children, because the splat already matches the rest of the URL.`,
+      ],
+      routes: [
+        {
+          name: "Docs",
+          params: ["splat:*"],
+          children: [{name: "Details", params: ["detailId", "splat:*"], children: []}],
+        },
+      ],
+    })
   })
 
   test("parses route slots and descendant outlets", _t => {

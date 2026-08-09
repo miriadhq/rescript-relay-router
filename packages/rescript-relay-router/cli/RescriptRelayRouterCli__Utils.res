@@ -197,6 +197,7 @@ and parsedToPrintable = (routeEntry: routeEntry): printableRoute => {
       PrintableRegularPathParam({text: text.text, ?pathToCustomModuleWithTypeT})
     | PathParamWithMatchBranches({text, matchArms}) =>
       PrintablePathParamWithMatchBranches({text: text.text, matchArms})
+    | SplatParam(_) => %todo("printable splat param (codegen phase)")
     }
   ),
   children: routeEntry.children->Option.getOr([])->routeChildrenToPrintable,

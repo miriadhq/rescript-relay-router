@@ -9,6 +9,7 @@ module History = RelayRouter__History
 // TODO: This is now exposing RelayRouter internals because it's needed by the generated code.
 module Internal = RelayRouter__Internal
 module Utils = RelayRouter__Utils
+module Splat = RelayRouter__Splat
 
 open Types
 open Bindings

@@ -198,6 +198,7 @@ module Path = {
         let textNode = switch param.seenAtPosition {
         | PathParam({text}) => text
         | PathParamWithMatchBranches({text}) => text
+        | SplatParam({text}) => text
         }
         textNode.text == currentCtx.paramName
       }) {
@@ -271,6 +272,28 @@ module Path = {
             currentParamCustomType: "",
             matchBranches: [],
           })
+      | (None, "*") =>
+        let starIsLastCharOfPath = charIdx == pathWithoutQueryParams->String.length - 1
+        let starIsOwnSegment =
+          charIdx == 0 || pathWithoutQueryParams->String.get(charIdx - 1) == Some("/")
+
+        if !starIsLastCharOfPath {
+          ctx.addDecodeError(
+            ~loc=charLoc,
+            ~message=`A splat (*) must be the final segment of the path.`,
+          )
+        } else if !starIsOwnSegment {
+          ctx.addDecodeError(~loc=charLoc, ~message=`A splat (*) must be its own path segment.`)
+        } else {
+          foundPathParams->Array.push(
+            SplatParam({
+              text: {
+                loc: charLoc,
+                text: "*",
+              },
+            }),
+          )
+        }
       | (Some(currentCtx), "/") =>
         if currentCtx.paramName->String.length == 0 {
           ctx.addDecodeError(
@@ -986,6 +1009,24 @@ module Decode = {
           let thisRouteNamePath = list{name.name, ...parentContext.currentRouteNamePath}
           let routePath =
             path.pathRaw->RoutePath.make(~currentRoutePath=parentContext.currentRoutePath)
+
+          switch (
+            path.pathParams->Array.findMap(param =>
+              switch param {
+              | SplatParam({text}) => Some(text.loc)
+              | PathParam(_) | PathParamWithMatchBranches(_) => None
+              }
+            ),
+            children,
+          ) {
+          | (Some(splatLoc), Some({value: Array({children: declaredChildren})}))
+            if declaredChildren->Array.length > 0 =>
+            ctx.addDecodeError(
+              ~loc=splatLoc,
+              ~message=`A route with a splat (*) in its path cannot have children, because the splat already matches the rest of the URL.`,
+            )
+          | _ => ()
+          }
 
           let children = switch children {
           | Some({value: Array({children, loc})}) =>

@@ -48,6 +48,7 @@ type pathParam =
       /** The paths to match for this route. */
       matchArms: array<string>,
     })
+  | SplatParam({text: textNode})
 
 type printablePathParam =
   | PrintableRegularPathParam({text: string, pathToCustomModuleWithTypeT?: string})
