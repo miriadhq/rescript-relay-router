@@ -102,7 +102,21 @@ let routePattern = "${route.path->RoutePath.toPattern}"
     ->Array.filter(p => !Utils.printablePathParamIsSplat(p))
     ->Array.map(Utils.printablePathParamToParamName)
   let pathParamsAsDict = `dict{${pathParamNames
-    ->Array.map(paramName => `"${paramName}": (${paramName} :> string)->encodeURIComponent`)
+    ->Array.map(paramName => {
+      /*
+        Workaround the vendored react-router library bug causing a raw star in a value to be removed (note that 
+        encodeURIComponent leaves `*` raw)
+        
+        Ex:
+            > const { generatePath } = await import("./src/vendor/react-router.js")
+            > generatePath("/z/:hello", { hello: encodeURIComponent("a*b") })
+            '/z/ab'
+
+        We special-case the star to ensure any link built by makeLink can always be parsed back.
+      */
+      let encodedValue = `(${paramName} :> string)->encodeURIComponent->String.replaceAll("*", "%2A")`
+      `"${paramName}": ${encodedValue}`
+    })
     ->Array.join(",")}}`
 
   if hasQueryParams {

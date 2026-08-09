@@ -30,6 +30,15 @@ describe("makeLink", () => {
     expect(link)->Expect.toBe("/todos?byValue=%2Fincorrect+value%2C+for+url")
   })
 
+  test("path param values containing a star survive a round trip", _t => {
+    let pathParams =
+      Routes.Root.PathParamsOnly.Route.makeLink(~pageSlug="a*b")
+      ->Routes.Root.PathParamsOnly.Route.parseRoute
+      ->Option.getOrThrow
+
+    expect(pathParams.pageSlug)->Expect.toBe("a*b")
+  })
+
   test("should omit query param when value is default value", _t => {
     let link = Routes.Root.Todos.Route.makeLink(~statusWithDefault=NotCompleted)
     expect(link)->Expect.toBe("/todos")

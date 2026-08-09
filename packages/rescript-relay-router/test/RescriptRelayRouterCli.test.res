@@ -664,6 +664,24 @@ describe("Splat route codegen", () => {
     )
   })
 
+  test("generated makeLink star-escapes ordinary params next to a splat", _t => {
+    withGeneratedRoutes(
+      `[
+        {
+          "name": "Docs",
+          "path": "docs/:section/*"
+        }
+      ]`,
+      (~generatedPath) => {
+        expect(
+          readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
+        )->Expect.String.toContain(
+          `dict{"section": (section :> string)->encodeURIComponent->String.replaceAll("*", "%2A")}`,
+        )
+      },
+    )
+  })
+
   test("generated route key reads the splat key", _t => {
     withGeneratedRoutes(
       `[
