@@ -113,7 +113,7 @@ let routePattern = "${route.path->RoutePath.toPattern}"
             '/z/ab'
 
         We special-case the star to ensure any link built by makeLink can always be parsed back.
-      */
+ */
       let encodedValue = `(${paramName} :> string)->encodeURIComponent->String.replaceAll("*", "%2A")`
       `"${paramName}": ${encodedValue}`
     })

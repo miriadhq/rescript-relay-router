@@ -618,9 +618,9 @@ describe("Splat route codegen", () => {
       ]`,
       (~generatedPath) => {
         let content = readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res")
-        content->expect->Expect.String.toContain(
-          `let makeLinkFromQueryParams = (~rest: string="", queryParams: queryParams) => {`,
-        )
+        content
+        ->expect
+        ->Expect.String.toContain(`let makeLinkFromQueryParams = (~rest: string="", queryParams: queryParams) => {`)
         content->expect->Expect.String.toContain(`makeLink(~rest, ~section=?queryParams.section, )`)
       },
     )
@@ -675,9 +675,7 @@ describe("Splat route codegen", () => {
       (~generatedPath) => {
         expect(
           readGeneratedFile(~generatedPath, ~fileName="Route__Docs_route.res"),
-        )->Expect.String.toContain(
-          `dict{"section": (section :> string)->encodeURIComponent->String.replaceAll("*", "%2A")}`,
-        )
+        )->Expect.String.toContain(`dict{"section": (section :> string)->encodeURIComponent->String.replaceAll("*", "%2A")}`)
       },
     )
   })
@@ -693,9 +691,7 @@ describe("Splat route codegen", () => {
       (~generatedPath) => {
         expect(
           readGeneratedFile(~generatedPath, ~fileName="RouteDeclarations.res"),
-        )->Expect.String.toContain(
-          `->RelayRouter.Internal.RouteKey.addPathParam(~name="*", ~value=pathParams->Dict.get("*")->Option.getOr(""))`,
-        )
+        )->Expect.String.toContain(`->RelayRouter.Internal.RouteKey.addPathParam(~name="*", ~value=pathParams->Dict.get("*")->Option.getOr(""))`)
       },
     )
   })

@@ -63,7 +63,7 @@ let rec simplifyChild = (child: routeChild): simpleRoute =>
         | PathParam({text})
         | PathParamWithMatchBranches({text}) =>
           text.text
-        },
+        }
       ),
       children: children->Option.getOr([])->Array.map(simplifyChild),
     }
