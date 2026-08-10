@@ -3,11 +3,11 @@
 module Internal = {
   @live
   type childPathParams = {
+    @as("*") rest: option<string>,
     byStatus: option<[#"completed" | #"not-completed"]>,
     byStatusDecoded: option<TodoStatusPathParam.t>,
     todoId: option<string>,
     pageSlug: option<string>,
-    @as("*") rest: option<string>,
   }
 
   @live
@@ -67,19 +67,19 @@ let useIsRouteActive = (~exact=false) => {
   React.useMemo(() => location->isRouteActive(~exact), (location, exact))
 }
 @live
-type subRoute = [#Settings | #Todos | #PathParamsOnly | #Docs | #Home]
+type subRoute = [#Settings | #Docs | #Todos | #PathParamsOnly | #Home]
 
 @live
-let getActiveSubRoute = (location: RelayRouter.History.location): option<[#Settings | #Todos | #PathParamsOnly | #Docs | #Home]> => {
+let getActiveSubRoute = (location: RelayRouter.History.location): option<[#Settings | #Docs | #Todos | #PathParamsOnly | #Home]> => {
   let {pathname} = location
   if RelayRouter.Internal.matchPath("/settings", pathname)->Option.isSome {
       Some(#Settings)
+    } else if RelayRouter.Internal.matchPath("/docs/*", pathname)->Option.isSome {
+      Some(#Docs)
     } else if RelayRouter.Internal.matchPath("/todos", pathname)->Option.isSome {
       Some(#Todos)
     } else if RelayRouter.Internal.matchPath("/other/:pageSlug", pathname)->Option.isSome {
       Some(#PathParamsOnly)
-    } else if RelayRouter.Internal.matchPath("/docs/*", pathname)->Option.isSome {
-      Some(#Docs)
     } else if RelayRouter.Internal.matchPath("/home", pathname)->Option.isSome {
       Some(#Home)
     } else {
@@ -88,7 +88,7 @@ let getActiveSubRoute = (location: RelayRouter.History.location): option<[#Setti
 }
 
 @live
-let useActiveSubRoute = (): option<[#Settings | #Todos | #PathParamsOnly | #Docs | #Home]> => {
+let useActiveSubRoute = (): option<[#Settings | #Docs | #Todos | #PathParamsOnly | #Home]> => {
   let location = RelayRouter.Utils.useLocation()
   React.useMemo(() => {
     getActiveSubRoute(location)

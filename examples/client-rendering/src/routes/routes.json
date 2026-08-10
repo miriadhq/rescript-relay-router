@@ -14,6 +14,10 @@
         "outlet": "Overlay"
       },
       {
+        "path": "docs/*",
+        "name": "Docs"
+      },
+      {
         "include": "todoRoutes.json"
       }
     ]

@@ -9,6 +9,10 @@ module Root = {
   module Settings = {
     module Route = Route__Root__Settings_route
   }
+  /** [See route renderer](./Root__Docs_route_renderer.res)*/
+  module Docs = {
+    module Route = Route__Root__Docs_route
+  }
   /** [See route renderer](./Root__Todos_route_renderer.res)*/
   module Todos = {
     module Route = Route__Root__Todos_route
@@ -36,10 +40,6 @@ module Root = {
   /** [See route renderer](./Root__PathParamsOnly_route_renderer.res)*/
   module PathParamsOnly = {
     module Route = Route__Root__PathParamsOnly_route
-  }
-  /** [See route renderer](./Root__Docs_route_renderer.res)*/
-  module Docs = {
-    module Route = Route__Root__Docs_route
   }
   /** [See route renderer](./Root__Home_route_renderer.res)*/
   module Home = {
