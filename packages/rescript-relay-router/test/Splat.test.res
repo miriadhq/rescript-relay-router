@@ -32,4 +32,20 @@ describe("Splat.encode", () => {
     // Assert
     encoded->expect->Expect.toBe("a/b")
   })
+
+  test("removes single dot segments, as it's redundant information", _t => {
+    // Act
+    let encoded = RelayRouter.Splat.encode("./a/./b")
+
+    // Assert
+    encoded->expect->Expect.toBe("a/b")
+  })
+
+  test("removes double dot segments, which would point outside the route", _t => {
+    // Act
+    let encoded = RelayRouter.Splat.encode("../admin")
+
+    // Assert
+    encoded->expect->Expect.toBe("admin")
+  })
 })

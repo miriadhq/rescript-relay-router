@@ -595,7 +595,7 @@ switch Routes.Organization.Members.Route.usePathParams() {
 
 ### Splat (catch-all) routes
 
-A route path can end with a `*` to match _the rest of the URL_, including any number of segments.
+A route path can end with `*` to match the rest of the URL:
 
 ```json
 [
@@ -606,27 +606,30 @@ A route path can end with a `*` to match _the rest of the URL_, including any nu
 ]
 ```
 
-The captured remainder is exposed as a `rest` path param of type `string`. Visiting `/docs/guides/installation` gives you `rest = "guides/installation"`, and visiting `/docs` gives you `rest = ""`.
+The remainder is exposed as a `rest` path param of type `string`. `/docs/guides/installation` gives `rest = "guides/installation"`; `/docs` gives `rest = ""`.
 
-`makeLink` takes the rest value as an optional argument and takes care of URL encoding each segment for you:
+`makeLink` takes `~rest` as an optional argument. It percent-encodes each segment and applies a mild normalization, dropping empty and `.`/`..` segments, so the link always resolves to the route it was built for:
 
 ```rescript
 Routes.Docs.Route.makeLink(~rest="guides/getting started")
 // "/docs/guides/getting%20started"
 
+Routes.Docs.Route.makeLink(~rest="/a/../b/")
+// "/docs/a/b"
+
 Routes.Docs.Route.makeLink()
 // "/docs"
 ```
 
-If you need to encode a rest value for a URL outside of `makeLink`, the same encoder is available as `RelayRouter.Splat.encode`.
+The same encoder is available as `RelayRouter.Splat.encode` for building URLs outside `makeLink`.
 
-A bare `"path": "*"` catch-all route (like the scaffolded 404 route) works the same way — its `rest` param tells you which URL was attempted.
+A bare `"path": "*"` route (like the scaffolded 404 route) works the same way — `rest` is the URL that was attempted.
 
-A few rules apply, and the CLI will tell you when you break them:
+The CLI enforces:
 
-- The `*` must be the final segment of the path, and a segment of its own (`docs/*/details` and `docs/foo*` are errors).
-- A route with a splat cannot have children, since the splat already matches the rest of the URL.
-- `rest` is a reserved path param name on routes with a splat.
+- `*` must be the final segment, and a whole segment (`docs/*/details` and `docs/foo*` are errors).
+- A splat route cannot have children — the splat already matches the rest of the URL.
+- `rest` is reserved as a path param name on splat routes.
 
 ## Advanced
 
